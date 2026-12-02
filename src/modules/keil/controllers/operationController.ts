@@ -202,6 +202,16 @@ export const getAssignments = async (req: Request, res: Response) => {
     }
 };
 
+export const getAssignedRoutes = async (req: Request, res: Response) => {
+    try {
+        const { company_id, month } = req.query;
+        const { data, plan_month } = await AssignmentModel.getRoutesWithLinks(company_id as string, month as string | undefined);
+        res.status(200).json({ success: true, data, plan_month });
+    } catch (err: any) {
+        fail(res, err);
+    }
+};
+
 export const startRouteMonth = async (req: Request, res: Response) => {
     try {
         const data = await AssignmentModel.startMonth(req.body, userOf(req));

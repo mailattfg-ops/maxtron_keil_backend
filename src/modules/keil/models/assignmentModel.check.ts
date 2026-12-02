@@ -26,6 +26,8 @@ class Query {
     lte(c: string, v: any) { this.filters.push(r => r[c] != null && r[c] <= v); return this; }
     order(c: string, o: { ascending?: boolean } = {}) { this.sorts.push([c, o.ascending !== false]); return this; }
     limit(n: number) { this.max = n; return this; }
+    private skip = 0;
+    range(a: number, b: number) { this.skip = a; this.max = b - a + 1; return this; }
     insert(rows: any[]) { this.op = 'insert'; this.payload = rows; return this; }
     update(p: any) { this.op = 'update'; this.payload = p; return this; }
     delete() { this.op = 'delete'; return this; }
@@ -43,7 +45,7 @@ class Query {
         if (this.op === 'update') { hit.forEach(r => Object.assign(r, this.payload)); return this.out(hit); }
         if (this.op === 'delete') { db[this.table] = rows.filter(r => !hit.includes(r)); return { data: null, error: null }; }
         for (const [c, asc] of [...this.sorts].reverse()) hit = [...hit].sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1));
-        if (this.max != null) hit = hit.slice(0, this.max);
+        if (this.max != null) hit = hit.slice(this.skip, this.skip + this.max);
         return this.out(hit.map(r => ({ ...r })));
     }
     private out(rows: any[]) {
@@ -147,6 +149,13 @@ const list = (route: string, month = NOW) => db.keil_route_assignments
     assert.ok(!db.keil_route_assignments.some(l => l.plan_month === NEXT), 'next month plan removed');
     assert.deepStrictEqual(list('ekm1'), ['1:palarivattom', '2:kaloor'], 'this month untouched by the undo');
     assert.strictEqual((await AssignmentModel.getRouteAssignments('ekm1', NEXT.slice(0, 7))).plan_month, NOW, 'next month shows this month again');
+
+    // Daily Collection lists only routes with facilities in the month's plan (a route emptied this month drops out)
+    const routesNow = await AssignmentModel.getRoutesWithLinks(CO, NOW.slice(0, 7));
+    assert.strictEqual(routesNow.plan_month, NOW);
+    assert.deepStrictEqual([...routesNow.data].sort(), [...new Set(db.keil_route_assignments.filter(l => l.plan_month === NOW).map(l => l.route_id))].sort());
+    assert.ok(routesNow.data.length > 0);
+    await assert.rejects(AssignmentModel.getRoutesWithLinks('', NOW.slice(0, 7)), (e: any) => e.status === 400);
 
     console.log('assignment-model: all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -28,6 +28,7 @@ router.delete('/routes/:id', OperationController.deleteRoute);
 
 // Route Assignments (Mappings)
 router.get('/assignments', OperationController.getAssignments);
+router.get('/assignments/routes', OperationController.getAssignedRoutes);
 router.post('/assignments', OperationController.createAssignment);
 router.post('/assignments/bulk', OperationController.bulkAssign);
 router.post('/assignments/start-month', OperationController.startRouteMonth);

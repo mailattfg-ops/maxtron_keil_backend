@@ -143,6 +143,21 @@ export const AssignmentModel = {
         return { data: data || [], plan_month };
     },
 
+    /** The routes that have at least one facility in a month's plan (for the Daily Collection route list). */
+    getRoutesWithLinks: async (companyId: string, month?: string) => {
+        if (!companyId) throw httpError(400, 'company_id is required.');
+        const plan_month = await planMonthFor(companyId, month ? monthStart(month) : currentMonth());
+        const ids = new Set<string>();
+        for (let from = 0; ; from += 1000) { // Supabase returns at most 1000 rows per request
+            const { data, error } = await supabase.from(T).select('route_id')
+                .eq('company_id', companyId).eq('plan_month', plan_month).order('id').range(from, from + 999);
+            if (error) throw new Error(error.message);
+            (data || []).forEach((r: any) => ids.add(r.route_id));
+            if (!data || data.length < 1000) break;
+        }
+        return { data: [...ids], plan_month };
+    },
+
     /** Start a month's plan: every route's latest plan copied into it, in one step. */
     startMonth: async ({ company_id, plan_month }: any, user: any) => {
         if (!isRoutePlanner(user)) throw httpError(403, 'Only Admin and Manager Operations can start a month’s route plan.');
